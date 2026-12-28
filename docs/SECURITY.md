@@ -2,24 +2,27 @@
 
 ## Threat model
 
-`io.github.trysac:heap-dump-summarizer` is a pure library without I/O. The main risks are:
+`io.github.trysac:heap-dump-summarizer` is a library and a command line program that read one local file. It uses no network and no remote service, and it uses only the JDK. The input file is untrusted: it may be truncated, malformed or crafted.
 
-- **Supply chain**: a compromised dependency, Maven plugin or CI action. Mitigation: standard
-  library only, every plugin and dependency pinned to an exact version in `pom.xml`, OSV-Scanner
-  over every artifact Maven resolves and over `pom.xml` in the gates, Dependabot weekly updates,
-  actions pinned by commit SHA, minimal workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Insecure code**: command injection, unsafe deserialization, disabled TLS verification.
-  Mitigation: Error Prone and javac `-Xlint:all` with warnings as errors, and the factory's Semgrep
-  rules (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and throw
-  explicit, documented exceptions; never deserialize untrusted bytes with `ObjectInputStream`;
-  never start a shell with untrusted data.
+Defended:
+
+- Every read is bounds-checked against the segment and file length; a truncated file ends with `HprofFormatException` (code `HPROF_FORMAT`) and does not loop.
+- Files larger than 2 GiB are rejected before mapping.
+- Identifier sizes other than 4 and 8, unknown heap record tags and unknown basic types are rejected.
+- Class and field names are read up to 1,024 bytes; superclass chains are followed to a depth of 1000.
+- The dominator computation uses no recursion, so deep object graphs cannot overflow the stack.
+- String contents are not printed unless `--show-strings` is given, because a dump can contain passwords.
+- Exception messages describe the problem and the offset; they do not contain file contents.
+- No serialization of untrusted bytes, no shell and no dynamic code loading.
+
+Not defended:
+
+- A crafted dump can make the index large: it keeps about 24 bytes per object plus 4 bytes per reference, and dominator computation allocates arrays of the object count. Callers must limit the memory of the process themselves.
+- The file is memory-mapped. If another process truncates or changes it while it is mapped, reads can fail or return changed data.
+- A malformed but structurally valid dump can produce misleading sizes or paths; the tool does not verify the dump against the producing JVM.
+- Command line paths and the JSON output are written as given; the tool does not sanitize paths or restrict where the `--json` file goes.
+- String samples printed with `--show-strings` are not redacted.
 
 ## Publishing
 
-Releases are git tags; publishing to Maven Central needs a namespace account and a signing key,
-which are never stored in the repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+The package is not published to a registry. Releases are not uploaded from this repository, and no signing key or registry credential is stored in it.
