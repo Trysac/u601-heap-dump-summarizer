@@ -286,7 +286,7 @@ public final class HeapDump {
       k = classById.get(k.superId);
     }
     int a = indexOfId(valueId);
-    if (a < 0 || classIdx[a] < 0) {
+    if (a < 0 || buffer.get(offsets[a]) != 0x23) {
       return null;
     }
     int q = offsets[a] + 1 + idSize + 4;

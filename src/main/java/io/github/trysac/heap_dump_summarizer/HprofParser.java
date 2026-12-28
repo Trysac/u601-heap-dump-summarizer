@@ -188,8 +188,12 @@ public final class HprofParser {
 
   private void need(long n) {
     if (n < 0 || n > segEnd - (long) pos) {
-      throw new HprofFormatException("unexpected end of file at offset " + limit, -1, limit);
+      throw endOfFile();
     }
+  }
+
+  private HprofFormatException endOfFile() {
+    return new HprofFormatException("unexpected end of file at offset " + limit, -1, limit);
   }
 
   private int u1() {
@@ -224,6 +228,7 @@ public final class HprofParser {
   }
 
   private void walk() {
+    boolean openSegments = false;
     while (pos < limit) {
       int tag = u1();
       skip(4);
@@ -237,7 +242,12 @@ public final class HprofParser {
       } else if (tag == 0x0C || tag == 0x1C) {
         heap(end);
       }
+      // A segmented dump ends with HEAP_DUMP_END (0x2C); without it, later segments are missing.
+      openSegments = tag == 0x1C || (openSegments && tag != 0x2C);
       pos = end;
+    }
+    if (openSegments) {
+      throw endOfFile();
     }
   }
 

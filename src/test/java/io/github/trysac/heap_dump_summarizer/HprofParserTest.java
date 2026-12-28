@@ -73,6 +73,36 @@ class HprofParserTest {
   }
 
   @Test
+  void aSegmentedDumpCutBeforeItsEndRecordIsTruncated() {
+    HprofBuilder b = new HprofBuilder(8);
+    for (int i = 1; i <= 2; i++) {
+      HprofBuilder.Body h = b.body();
+      b.primArray(h, i, 10, new byte[4], 1);
+      b.rec(0x1C, h);
+    }
+    byte[] cut = b.build();
+    HprofFormatException e = assertThrows(HprofFormatException.class, () -> HprofParser.parse(cut));
+    assertEquals("unexpected end of file at offset " + cut.length, e.getMessage());
+    assertEquals(cut.length, e.offset());
+    b.rec(0x2C, b.body());
+    assertEquals(2, HprofParser.parse(b.build()).objectCount());
+  }
+
+  @Test
+  void aStringWhoseValueIsNotAPrimitiveArrayIsSkipped() {
+    long stringClass = 0x0500_0001L;
+    HprofBuilder b = new HprofBuilder(8);
+    b.string(1, "java/lang/String");
+    b.string(2, "value");
+    b.loadClass(1, stringClass, 1);
+    HprofBuilder.Body h = b.body();
+    b.classDump(h, stringClass, 0, 0, 0, new long[] {2}, new int[] {2});
+    b.instance(h, 5000, stringClass, b.body().id(5000).toBytes());
+    b.rec(0x0C, h);
+    assertTrue(HprofParser.parse(b.build()).strings(10, 80).isEmpty());
+  }
+
+  @Test
   void rejectsFilesThatAreNotDumps() {
     byte[] text = "hello".getBytes(StandardCharsets.US_ASCII);
     assertThrows(HprofFormatException.class, () -> HprofParser.parse(text));
@@ -101,6 +131,7 @@ class HprofParserTest {
       h.u1(k[0]).id(1000).raw(new byte[k[1]]);
     }
     b.rec(0x1C, h);
+    b.rec(0x2C, b.body());
     HeapDump dump = HprofParser.parse(b.build());
     assertEquals(2, dump.objectCount());
     assertTrue(dump.dominators().reachable(dump.indexOfId(1000)));
