@@ -3,32 +3,21 @@
 ## Running
 
 ```sh
-mvn test                  # JUnit 5 and jqwik tests, with a JaCoCo report in target/site/jacoco/
-java scripts/Check.java   # every gate, as CI and the factory run it
+mvn test
 ```
 
-## Policy
+## Test files
 
-- Line coverage of the library (measured by JaCoCo) must stay at or above 80 %; the gate fails
-  below it.
-- Tests exercise the public API. They assert every observable effect: returned values, thrown
-  exceptions (`assertThrows`) and their messages.
-- Property tests (jqwik `@Property`) state invariants such as idempotence or round trips.
-- Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order.
+All tests live in `src/test/java/io/github/trysac/heap_dump_summarizer/`.
 
-## Tiers
+- `DominatorsTest.java`: the dominator tree and retained sizes of a fixed graph; 500 random graphs of up to 12 nodes from a fixed seed, compared with a simple version that removes each node and checks what remains reachable; a linked list of 200,000 nodes, which must finish without a stack overflow; unreachable nodes; rejection of invalid graph arrays.
+- `DominatorsPropertiesTest.java`: a jqwik property that the root retains the shallow sizes of every reachable node.
+- `HprofParserTest.java`: parsing of hand-written binary fixtures with 4 and 8 byte identifiers, covering the header, string, class, instance, object array and primitive array records, and the error cases.
+- `HeapDumpRealTest.java`: writes a real dump with `HotSpotDiagnosticMXBean.dumpHeap` and checks that 1000 instances of a fixture class are counted.
+- `LeakSuspectsTest.java`, `SummaryTest.java`, `MainTest.java`: leak suspects, report rendering and the command line.
+- `HprofBuilder.java` and `TestGraphs.java`: helpers that write the binary fixtures and build test graphs; they contain no tests.
 
-- Local tier (every gate run, coverage measured here): unit and property tests, plus conformance
-  on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Tag the test class or method
-  with `@Tag("conformance")`; Surefire excludes the tag unless `scripts/Check.java` runs with
-  `FABRICA_CI=1`, while the lint gate always compiles it. The CI `conformance` job sets
-  `FABRICA_CI=1` and runs the full suite. Tools are installed by the optional
-  `ci/conformance-setup.sh` (bash, CI only; verify every download against a pinned SHA-256), and
-  tests skip cleanly (`Assumptions.assumeTrue`) when their tool is missing.
+## Conventions
 
-## Layout
-
-Tests live in `src/test/java/` in the library's package, one `*Test.java` class per area.
-Fixtures and golden files go in `src/test/resources/fixtures/`.
+- Tests exercise the public API and assert returned values and thrown exceptions with their messages.
+- Tests use no network and no wall clock.
