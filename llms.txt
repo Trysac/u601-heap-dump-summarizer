@@ -1,0 +1,16 @@
+# heap-dump-summarizer
+
+> Reads HPROF heap dumps from disk and reports biggest classes, retained sizes, dominators and likely memory leaks in plain text Maven artifact `io.github.trysac:heap-dump-summarizer`, Java package
+> `io.github.trysac.heap_dump_summarizer`, MIT licensed, Java >= 21, standard library only.
+
+## Docs
+
+- [README](README.md): problem, install, usage example
+- [AGENTS](AGENTS.md): commands, folder map, conventions, limits
+- [Architecture](docs/ARCHITECTURE.md): shape of the library and its public API
+- [Testing](docs/TESTING.md): how to run and extend the tests
+
+## Optional
+
+- [Stack](docs/STACK.md): tools used and discarded
+- [Changelog](CHANGELOG.md): release history
